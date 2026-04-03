@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Sensor Anomaly Detection Dashboard</title>
+    <meta name="description" content="Real-time IoT sensor temperature monitoring and anomaly detection using Isolation Forest and Z-Score hybrid algorithm.">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --bg-body: #f0f2f5;
+            --bg-card: #ffffff;
+            --bg-card-hover: #f8f9fb;
+            --bg-soft: #f6f7fb;
+            --text-1: #1a1d23;
+            --text-2: #6b7280;
+            --text-3: #9ca3af;
+            --border: #e5e7eb;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --accent-bg: rgba(99,102,241,.08);
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,.06);
+            --shadow-md: 0 4px 16px rgba(0,0,0,.08);
+            --shadow-lg: 0 8px 32px rgba(0,0,0,.10);
+            --radius: 16px;
+            --radius-sm: 10px;
+        }
+
+        [data-theme="dark"] {
+            --bg-body: #0f1117;
+            --bg-card: #1a1d27;
+            --bg-card-hover: #22252f;
+            --bg-soft: #141823;
+            --text-1: #f1f5f9;
+            --text-2: #94a3b8;
+            --text-3: #64748b;
+            --border: #2d3344;
+            --accent: #818cf8;
+            --accent-light: #a5b4fc;
+            --accent-bg: rgba(129,140,248,.1);
+            --shadow-sm: 0 1px 3px rgba(0,0,0,.2);
+            --shadow-md: 0 4px 16px rgba(0,0,0,.3);
+            --shadow-lg: 0 8px 32px rgba(0,0,0,.4);
+        }
+
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: var(--font);
+            background: var(--bg-body);
+            color: var(--text-1);
+            min-height: 100vh;
+            line-height: 1.6;
+            transition: background .3s, color .3s;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 28px;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(12px);
+        }
+        .topbar-left, .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .topbar-logo {
+            width: 38px;
+            height: 38px;
+            background: linear-gradient(135deg, var(--accent), #ec4899);
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            font-size: 18px;
+        }
+        .topbar-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -.02em;
+        }
+        .topbar-subtitle {
+            font-size: .75rem;
+            color: var(--text-3);
+        }
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: .78rem;
+            font-weight: 600;
+            padding: 6px 14px;
+            border-radius: 20px;
+            background: rgba(16,185,129,.12);
+            color: var(--success);
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            animation: dot-pulse 2s ease-in-out infinite;
+        }
+        @keyframes dot-pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: .4; transform: scale(.8); }
+        }
+
+        .theme-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-2);
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            font-size: 16px;
+            transition: all .2s;
+        }
+        .theme-btn:hover {
+            background: var(--accent-bg);
+            color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            padding: 24px 28px 0;
+        }
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            transition: all .25s;
+        }
+        .stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+        .stat-icon.purple { background: rgba(99,102,241,.12); color: var(--accent); }
+        .stat-icon.green { background: rgba(16,185,129,.12); color: var(--success); }
+        .stat-icon.orange { background: rgba(245,158,11,.12); color: var(--warning); }
+        .stat-icon.red { background: rgba(239,68,68,.12); color: var(--danger); }
+        .stat-info { min-width: 0; }
+        .stat-label {
+            font-size: .75rem;
+            color: var(--text-3);
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            padding: 16px 28px 28px;
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            position: relative;
+            overflow: hidden;
+            transition: all .25s;
+        }
+        .card:hover { box-shadow: var(--shadow-md); }
+        .card.full-width { grid-column: 1 / -1; }
+        .card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        .card-title {
+            font-size: 1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-title i {
+            color: var(--accent);
+            font-size: .9rem;
+        }
+        .card-subtitle {
+            font-size: .82rem;
+            color: var(--text-2);
+            margin-top: 4px;
+        }
+        .card-meta {
+            font-size: .8rem;
+            color: var(--text-2);
+            white-space: nowrap;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .toolbar-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+        .toolbar-group.grow {
+            flex: 1 1 240px;
+        }
+        .toolbar-field {
+            width: 100%;
+            appearance: none;
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            font-size: .84rem;
+            color: var(--text-1);
+            font-family: var(--font);
+            transition: all .2s;
+        }
+        .toolbar-field:hover,
+        .toolbar-field:focus {
+            border-color: var(--accent);
+            outline: none;
+            box-shadow: 0 0 0 3px var(--accent-bg);
+        }
+        .toolbar-select {
+            min-width: 150px;
+        }
+        .page-actions {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .page-btn {
+            width: 36px;
+            height: 36px;
+            border: 1px solid var(--border);
+            background: var(--bg-soft);
+            color: var(--text-1);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all .2s;
+        }
+        .page-btn:hover:not(:disabled) {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .page-btn:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+        }
+        .page-info {
+            min-width: 84px;
+            text-align: center;
+            font-size: .8rem;
+            color: var(--text-2);
+        }
+
+        .chart-wrap {
+            position: relative;
+            height: 320px;
+        }
+        .scroll-wrap {
+            max-height: 620px;
+            overflow: auto;
+            padding-right: 8px;
+        }
+        .scroll-wrap::-webkit-scrollbar,
+        .matrix-body::-webkit-scrollbar {
+            width: 10px;
+        }
+        .scroll-wrap::-webkit-scrollbar-thumb,
+        .matrix-body::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 999px;
+        }
+
+        .insight-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .insight-item {
+            padding: 14px;
+            border-radius: 14px;
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+        }
+        .insight-label {
+            font-size: .74rem;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: var(--text-3);
+            margin-bottom: 6px;
+        }
+        .insight-value {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-1);
+            word-break: break-word;
+        }
+        .insight-value.subtle {
+            font-size: .92rem;
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .select-wrap {
+            position: relative;
+        }
+        .select-wrap select {
+            appearance: none;
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 8px 32px 8px 14px;
+            font-size: .82rem;
+            font-family: var(--font);
+            color: var(--text-1);
+            cursor: pointer;
+            transition: all .2s;
+            min-width: 220px;
+        }
+        .select-wrap select:hover,
+        .select-wrap select:focus {
+            border-color: var(--accent);
+            outline: none;
+            box-shadow: 0 0 0 3px var(--accent-bg);
+        }
+        .select-wrap::after {
+            content: '\f078';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: .65rem;
+            color: var(--text-3);
+            pointer-events: none;
+        }
+
+        .legend-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .legend-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            font-size: .78rem;
+            color: var(--text-2);
+        }
+        .legend-swatch {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .matrix-shell {
+            border: 1px solid var(--border);
+            background: var(--bg-soft);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        .matrix-head,
+        .matrix-row {
+            display: grid;
+            grid-template-columns: minmax(220px, 2fr) minmax(160px, 1.2fr) repeat(3, minmax(130px, 1fr)) minmax(110px, .8fr);
+            gap: 12px;
+            align-items: center;
+            padding: 14px 16px;
+        }
+        .matrix-head {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            font-size: .73rem;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: var(--text-3);
+            font-weight: 700;
+        }
+        .matrix-body {
+            max-height: 520px;
+            overflow: auto;
+        }
+        .matrix-row {
+            border-bottom: 1px solid var(--border);
+        }
+        .matrix-row:last-child {
+            border-bottom: none;
+        }
+        .sensor-name {
+            font-weight: 700;
+            color: var(--text-1);
+            word-break: break-word;
+        }
+        .sensor-device {
+            font-size: .82rem;
+            color: var(--text-2);
+            word-break: break-word;
+        }
+        .reading-pill {
+            min-height: 58px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 2px;
+        }
+        .reading-pill strong {
+            font-size: .95rem;
+            line-height: 1.1;
+        }
+        .reading-pill span {
+            font-size: .72rem;
+            color: var(--text-2);
+        }
+        .reading-pill.anomaly {
+            border-color: rgba(239,68,68,.55);
+            background: rgba(239,68,68,.1);
+        }
+        .reading-pill.empty {
+            color: var(--text-3);
+            align-items: center;
+        }
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 36px;
+            padding: 0 12px;
+            border-radius: 999px;
+            font-size: .76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+        .status-pill.normal {
+            background: rgba(16,185,129,.12);
+            color: var(--success);
+        }
+        .status-pill.watch {
+            background: rgba(245,158,11,.12);
+            color: var(--warning);
+        }
+        .status-pill.alert {
+            background: rgba(239,68,68,.12);
+            color: var(--danger);
+        }
+        .empty-state {
+            padding: 28px 16px;
+            text-align: center;
+            color: var(--text-2);
+            font-size: .9rem;
+        }
+
+        .temp-scale-bar {
+            grid-column: 1 / -1;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px 24px;
+        }
+        .temp-scale-title {
+            font-size: .82rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--text-2);
+        }
+        .gradient-bar {
+            height: 24px;
+            border-radius: 12px;
+            background: linear-gradient(to right,
+                #1e3a5f 0%,
+                #2563eb 15%,
+                #38bdf8 30%,
+                #4ade80 45%,
+                #facc15 60%,
+                #f97316 75%,
+                #ef4444 90%,
+                #991b1b 100%
+            );
+        }
+        .gradient-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 6px;
+            font-size: .7rem;
+            color: var(--text-3);
+            font-weight: 500;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 1100px) {
+            .main-grid { grid-template-columns: 1fr; }
+            .insight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 900px) {
+            .stats-row { grid-template-columns: repeat(2, 1fr); }
+            .topbar-subtitle { display: none; }
+            .matrix-head,
+            .matrix-row {
+                grid-template-columns: minmax(190px, 2fr) repeat(3, minmax(120px, 1fr));
+            }
+            .matrix-head div:nth-child(2),
+            .matrix-row div:nth-child(2),
+            .matrix-head div:nth-child(6),
+            .matrix-row div:nth-child(6) {
+                display: none;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .topbar { padding: 12px 14px; }
+            .stats-row,
+            .main-grid {
+                padding-left: 14px;
+                padding-right: 14px;
+            }
+            .stats-row { grid-template-columns: 1fr; }
+            .card { padding: 18px; }
+            .card-header,
+            .toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .page-actions {
+                margin-left: 0;
+                justify-content: space-between;
+            }
+            .insight-grid { grid-template-columns: 1fr; }
+            .matrix-shell { overflow-x: auto; }
+            .matrix-head,
+            .matrix-row { min-width: 760px; }
+            .select-wrap select,
+            .toolbar-select { min-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+<header class="topbar" id="topbar">
+    <div class="topbar-left">
+        <div class="topbar-logo"><i class="fas fa-wave-square"></i></div>
+        <div>
+            <div class="topbar-title">Anomaly Detection</div>
+            <div class="topbar-subtitle">IoT Sensor Monitoring Dashboard</div>
+        </div>
+    </div>
+    <div class="topbar-right">
+        <div class="status-badge" id="statusBadge">
+            <span class="status-dot"></span>
+            <span id="statusText">Connecting…</span>
+        </div>
+        <button class="theme-btn" id="themeToggle" title="Toggle theme">
+            <i class="fas fa-moon" id="themeIcon"></i>
+        </button>
+    </div>
+</header>
+
+<section class="stats-row" id="statsRow">
+    <div class="stat-card">
+        <div class="stat-icon purple"><i class="fas fa-microchip"></i></div>
+        <div class="stat-info">
+            <div class="stat-label">Active Sensors</div>
+            <div class="stat-value" id="sensorCount">—</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon green"><i class="fas fa-temperature-half"></i></div>
+        <div class="stat-info">
+            <div class="stat-label">Avg Temperature</div>
+            <div class="stat-value" id="avgTemp">—</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon orange"><i class="fas fa-database"></i></div>
+        <div class="stat-info">
+            <div class="stat-label">Data Points</div>
+            <div class="stat-value" id="dataPoints">—</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon red"><i class="fas fa-triangle-exclamation"></i></div>
+        <div class="stat-info">
+            <div class="stat-label">Anomalies</div>
+            <div class="stat-value" id="anomalyCount">0</div>
+        </div>
+    </div>
+</section>
+
+<section class="main-grid" id="mainGrid">
+    <div class="card full-width">
+        <div class="card-header">
+            <div>
+                <div class="card-title"><i class="fas fa-chart-bar"></i> Sensor Averages</div>
+                <div class="card-subtitle">Horizontal ranking view for large fleets. Search, filter, sort, and paginate without compressing labels.</div>
+            </div>
+            <div class="card-meta" id="averagesSummary">Waiting for data</div>
+        </div>
+
+        <div class="toolbar">
+            <div class="toolbar-group grow">
+                <input id="sensorSearch" class="toolbar-field" type="search" placeholder="Search sensor name or device" oninput="handleFilterChange()">
+            </div>
+            <div class="toolbar-group">
+                <select id="deviceFilter" class="toolbar-field toolbar-select" onchange="handleFilterChange()">
+                    <option value="all">All devices</option>
+                </select>
+            </div>
+            <div class="toolbar-group">
+                <select id="sortBy" class="toolbar-field toolbar-select" onchange="handleFilterChange()">
+                    <option value="anomaly-first">Sort: anomaly first</option>
+                    <option value="temp-desc">Sort: highest average</option>
+                    <option value="temp-asc">Sort: lowest average</option>
+                    <option value="name-asc">Sort: name A-Z</option>
+                </select>
+            </div>
+            <div class="toolbar-group">
+                <select id="pageSize" class="toolbar-field toolbar-select" onchange="handleFilterChange()">
+                    <option value="10">10 sensors</option>
+                    <option value="20" selected>20 sensors</option>
+                    <option value="40">40 sensors</option>
+                    <option value="all">All sensors</option>
+                </select>
+            </div>
+            <div class="page-actions">
+                <button class="page-btn" id="pagePrev" onclick="changePage(-1)"><i class="fas fa-chevron-left"></i></button>
+                <div class="page-info" id="pageInfo">0 / 0</div>
+                <button class="page-btn" id="pageNext" onclick="changePage(1)"><i class="fas fa-chevron-right"></i></button>
+            </div>
+        </div>
+
+        <div class="scroll-wrap">
+            <div class="chart-wrap" id="averagesWrap"><canvas id="chartAverages"></canvas></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title"><i class="fas fa-chart-line"></i> Sensor Detail</div>
+                <div class="card-subtitle" id="detailMeta">Select a sensor to inspect its last 6 readings.</div>
+            </div>
+            <div class="select-wrap">
+                <select id="sensorSelect" onchange="updateSensorDetail()">
+                    <option value="">Select sensor…</option>
+                </select>
+            </div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartDetail"></canvas></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title"><i class="fas fa-layer-group"></i> Fleet Overview</div>
+                <div class="card-subtitle">Quick context for the current filter and page.</div>
+            </div>
+        </div>
+        <div class="insight-grid">
+            <div class="insight-item">
+                <div class="insight-label">Filtered Sensors</div>
+                <div class="insight-value" id="filteredSensorCount">0</div>
+            </div>
+            <div class="insight-item">
+                <div class="insight-label">Visible Range</div>
+                <div class="insight-value subtle" id="visibleRange">0-0</div>
+            </div>
+            <div class="insight-item">
+                <div class="insight-label">Hottest Sensor</div>
+                <div class="insight-value subtle" id="hottestSensor">—</div>
+            </div>
+            <div class="insight-item">
+                <div class="insight-label">Sensors With Alerts</div>
+                <div class="insight-value" id="visibleAlertCount">0</div>
+            </div>
+            <div class="insight-item">
+                <div class="insight-label">Active Device Filter</div>
+                <div class="insight-value subtle" id="activeDeviceLabel">All devices</div>
+            </div>
+            <div class="insight-item">
+                <div class="insight-label">Sort Mode</div>
+                <div class="insight-value subtle" id="sortModeLabel">Anomaly first</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card full-width">
+        <div class="card-header">
+            <div>
+                <div class="card-title"><i class="fas fa-table-list"></i> Latest Reading Matrix</div>
+                <div class="card-subtitle">Three most recent readings per visible sensor. Rows scale better than grouped bars for large fleets.</div>
+            </div>
+            <div class="card-meta" id="matrixSummary">No readings yet</div>
+        </div>
+
+        <div class="legend-row">
+            <div class="legend-chip"><span class="legend-swatch" style="background:#10b981"></span> Normal</div>
+            <div class="legend-chip"><span class="legend-swatch" style="background:#f59e0b"></span> Watch</div>
+            <div class="legend-chip"><span class="legend-swatch" style="background:#ef4444"></span> Alert</div>
+            <div class="legend-chip"><span class="legend-swatch" style="background:#94a3b8"></span> Missing reading</div>
+        </div>
+
+        <div class="matrix-shell">
+            <div class="matrix-head">
+                <div>Sensor</div>
+                <div>Device</div>
+                <div>Reading 1</div>
+                <div>Reading 2</div>
+                <div>Latest</div>
+                <div>Status</div>
+            </div>
+            <div class="matrix-body" id="anomalyMatrixBody">
+                <div class="empty-state">Waiting for sensor data…</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="temp-scale-bar">
+        <div class="temp-scale-title"><i class="fas fa-palette"></i> Temperature Color Scale</div>
+        <div class="gradient-bar"></div>
+        <div class="gradient-labels">
+            <span>-10 °C</span><span>0 °C</span><span>15 °C</span>
+            <span>30 °C</span><span>50 °C</span><span>70 °C</span>
+            <span>90 °C</span><span>110 °C</span>
+        </div>
+    </div>
+</section>
+
+<script>
+var knownSensors = [];
+var totalAnomalyCount = 0;
+var dashboardState = {
+    averages: {},
+    last3: {},
+    currentPage: 1,
+    filteredSensors: [],
+    visibleSensors: []
+};
+
+var html = document.documentElement;
+var themeBtn = document.getElementById('themeToggle');
+var themeIcon = document.getElementById('themeIcon');
+
+function setTheme(theme) {
+    html.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
+    themeIcon.className = theme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+    if (window.chartAverages) updateChartColors();
+}
+
+const savedTheme = localStorage.getItem('theme') || 'dark';
+setTheme(savedTheme);
+
+themeBtn.addEventListener('click', () => {
+    const current = html.getAttribute('data-theme');
+    setTheme(current === 'dark' ? 'light' : 'dark');
+});
+
+function isDark() { return html.getAttribute('data-theme') === 'dark'; }
+function textColor() { return isDark() ? '#e2e8f0' : '#1a1d23'; }
+function gridColor() { return isDark() ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.06)'; }
+
+function tempToColor(t) {
+    if (t <= 0) return '#1e3a5f';
+    if (t <= 15) return '#2563eb';
+    if (t <= 25) return '#38bdf8';
+    if (t <= 35) return '#4ade80';
+    if (t <= 50) return '#facc15';
+    if (t <= 70) return '#f97316';
+    if (t <= 90) return '#ef4444';
+    return '#991b1b';
+}
+
+function getDeviceName(sensorName) {
+    const parts = sensorName.split('_sensor_');
+    if (parts.length === 2) return parts[0];
+    const fallback = sensorName.split('_').slice(0, -1).join('_');
+    return fallback || sensorName;
+}
+
+function formatSensorAxisLabel(label) {
+    const parts = label.split('_sensor_');
+    if (parts.length === 2) return [parts[0], 'sensor_' + parts[1]];
+    return label.length > 24 ? [label.slice(0, 24), label.slice(24)] : label;
+}
+
+function escapeHtml(value) {
+    return String(value)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+}
+
+function formatTemperature(value) {
+    return Number(value).toFixed(1) + ' °C';
+}
+
+function formatTimeLabel(timestamp) {
+    try {
+        const dt = new Date(timestamp);
+        return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+        return '—';
+    }
+}
+
+function getPageSize() {
+    const raw = document.getElementById('pageSize').value;
+    return raw === 'all' ? Number.POSITIVE_INFINITY : Number(raw);
+}
+
+function getAnomalyCount(sensorName) {
+    return (dashboardState.last3[sensorName] || []).filter(item => item.is_anomaly).length;
+}
+
+function getSortModeLabel(value) {
+    const mapping = {
+        'anomaly-first': 'Anomaly first',
+        'temp-desc': 'Highest average',
+        'temp-asc': 'Lowest average',
+        'name-asc': 'Name A-Z'
+    };
+    return mapping[value] || 'Custom';
+}
+
+function buildDeviceFilterOptions() {
+    const select = document.getElementById('deviceFilter');
+    const currentValue = select.value || 'all';
+    const devices = Array.from(new Set(knownSensors.map(getDeviceName))).sort((a, b) => a.localeCompare(b));
+    select.innerHTML = '<option value="all">All devices</option>' + devices.map(device => (
+        '<option value="' + escapeHtml(device) + '">' + escapeHtml(device) + '</option>'
+    )).join('');
+    if (devices.includes(currentValue)) {
+        select.value = currentValue;
+    } else {
+        select.value = 'all';
+    }
+}
+
+function updateSensorSelect() {
+    const select = document.getElementById('sensorSelect');
+    const current = select.value;
+    const sensors = [...knownSensors].sort((a, b) => a.localeCompare(b));
+    select.innerHTML = '<option value="">Select sensor…</option>' + sensors.map(sensor => (
+        '<option value="' + escapeHtml(sensor) + '">' + escapeHtml(sensor) + '</option>'
+    )).join('');
+
+    if (sensors.includes(current)) {
+        select.value = current;
+    } else if (sensors.length) {
+        select.value = sensors[0];
+    }
+}
+
+function getFilteredSensors() {
+    const search = document.getElementById('sensorSearch').value.trim().toLowerCase();
+    const deviceFilter = document.getElementById('deviceFilter').value;
+    const sortBy = document.getElementById('sortBy').value;
+
+    const sensors = knownSensors.filter(sensor => {
+        const matchesSearch = !search || sensor.toLowerCase().includes(search) || getDeviceName(sensor).toLowerCase().includes(search);
+        const matchesDevice = deviceFilter === 'all' || getDeviceName(sensor) === deviceFilter;
+        return matchesSearch && matchesDevice;
+    });
+
+    sensors.sort((left, right) => {
+        const leftAvg = dashboardState.averages[left] ?? -Infinity;
+        const rightAvg = dashboardState.averages[right] ?? -Infinity;
+        const leftAnomaly = getAnomalyCount(left);
+        const rightAnomaly = getAnomalyCount(right);
+
+        if (sortBy === 'anomaly-first') {
+            if (rightAnomaly !== leftAnomaly) return rightAnomaly - leftAnomaly;
+            if (rightAvg !== leftAvg) return rightAvg - leftAvg;
+            return left.localeCompare(right);
+        }
+        if (sortBy === 'temp-desc') {
+            if (rightAvg !== leftAvg) return rightAvg - leftAvg;
+            return left.localeCompare(right);
+        }
+        if (sortBy === 'temp-asc') {
+            if (leftAvg !== rightAvg) return leftAvg - rightAvg;
+            return left.localeCompare(right);
+        }
+        return left.localeCompare(right);
+    });
+
+    return sensors;
+}
+
+function updatePagination(filteredSensors) {
+    const pageSize = getPageSize();
+    const totalPages = pageSize === Number.POSITIVE_INFINITY ? 1 : Math.max(1, Math.ceil(filteredSensors.length / pageSize));
+    dashboardState.currentPage = Math.min(dashboardState.currentPage, totalPages);
+    dashboardState.currentPage = Math.max(1, dashboardState.currentPage);
+
+    const startIndex = pageSize === Number.POSITIVE_INFINITY ? 0 : (dashboardState.currentPage - 1) * pageSize;
+    const endIndex = pageSize === Number.POSITIVE_INFINITY ? filteredSensors.length : Math.min(filteredSensors.length, startIndex + pageSize);
+    const visibleSensors = filteredSensors.slice(startIndex, endIndex);
+
+    dashboardState.filteredSensors = filteredSensors;
+    dashboardState.visibleSensors = visibleSensors;
+
+    document.getElementById('pageInfo').textContent = totalPages ? (dashboardState.currentPage + ' / ' + totalPages) : '0 / 0';
+    document.getElementById('pagePrev').disabled = dashboardState.currentPage <= 1 || totalPages <= 1;
+    document.getElementById('pageNext').disabled = dashboardState.currentPage >= totalPages || totalPages <= 1;
+
+    const summaryText = filteredSensors.length
+        ? 'Showing ' + (startIndex + 1) + '-' + endIndex + ' of ' + filteredSensors.length + ' sensors'
+        : 'No sensors match the current filter';
+    document.getElementById('averagesSummary').textContent = summaryText;
+}
+
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.font.size = 12;
+Chart.defaults.color = textColor();
+Chart.defaults.plugins.legend.display = false;
+
+var ctxAvg = document.getElementById('chartAverages').getContext('2d');
+var chartAverages = new Chart(ctxAvg, {
+    type: 'bar',
+    data: {
+        labels: [],
+        fullLabels: [],
+        datasets: [{
+            label: 'Avg °C',
+            data: [],
+            backgroundColor: [],
+            borderRadius: 10,
+            borderSkipped: false,
+            barThickness: 20,
+            maxBarThickness: 24
+        }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { left: 4, right: 12, top: 4, bottom: 4 } },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    title: items => {
+                        const item = items[0];
+                        return chartAverages.data.fullLabels[item.dataIndex] || '';
+                    },
+                    label: ctx => Number(ctx.raw).toFixed(2) + ' °C'
+                }
+            }
+        },
+        scales: {
+            x: {
+                grid: { color: gridColor },
+                ticks: {
+                    color: textColor,
+                    callback: value => value + '°'
+                }
+            },
+            y: {
+                grid: { display: false },
+                ticks: {
+                    color: textColor,
+                    autoSkip: false,
+                    font: { size: 11, weight: 600 }
+                }
+            }
+        }
+    }
+});
+
+var ctxDetail = document.getElementById('chartDetail').getContext('2d');
+var chartDetail = new Chart(ctxDetail, {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [{
+            label: 'Temperature',
+            data: [],
+            borderColor: '#818cf8',
+            backgroundColor: 'rgba(129,140,248,.12)',
+            fill: true,
+            tension: .4,
+            pointRadius: 5,
+            pointBackgroundColor: [],
+            pointBorderColor: [],
+            pointBorderWidth: 2,
+            borderWidth: 2.5
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            tooltip: { callbacks: { label: ctx => Number(ctx.raw).toFixed(2) + ' °C' } }
+        },
+        scales: {
+            x: { grid: { display: false }, ticks: { color: textColor, maxTicksLimit: 6 } },
+            y: { beginAtZero: false, grid: { color: gridColor }, ticks: { color: textColor, callback: value => value + '°' } }
+        }
+    }
+});
+
+function updateChartColors() {
+    [chartAverages, chartDetail].forEach(chart => {
+        chart.options.scales.x.ticks.color = textColor();
+        chart.options.scales.y.ticks.color = textColor();
+        if (chart.options.scales.x.grid) chart.options.scales.x.grid.color = gridColor();
+        if (chart.options.scales.y.grid) chart.options.scales.y.grid.color = gridColor();
+        chart.update('none');
+    });
+}
+
+function renderAveragesChart() {
+    const visibleSensors = dashboardState.visibleSensors;
+    const values = visibleSensors.map(sensor => dashboardState.averages[sensor] || 0);
+    chartAverages.data.labels = visibleSensors.map(formatSensorAxisLabel);
+    chartAverages.data.fullLabels = visibleSensors;
+    chartAverages.data.datasets[0].data = values;
+    chartAverages.data.datasets[0].backgroundColor = values.map(tempToColor);
+
+    const wrap = document.getElementById('averagesWrap');
+    const height = Math.max(320, visibleSensors.length * 36 + 48);
+    wrap.style.height = height + 'px';
+    chartAverages.update('none');
+}
+
+function renderFleetOverview() {
+    const filteredSensors = dashboardState.filteredSensors;
+    const visibleSensors = dashboardState.visibleSensors;
+    const sortValue = document.getElementById('sortBy').value;
+    const deviceValue = document.getElementById('deviceFilter').value;
+    const visibleAlerts = visibleSensors.filter(sensor => getAnomalyCount(sensor) > 0).length;
+    const hottestSensor = filteredSensors.reduce((best, sensor) => {
+        if (!best) return sensor;
+        return (dashboardState.averages[sensor] || -Infinity) > (dashboardState.averages[best] || -Infinity) ? sensor : best;
+    }, null);
+
+    document.getElementById('filteredSensorCount').textContent = filteredSensors.length;
+    document.getElementById('visibleRange').textContent = visibleSensors.length ? visibleSensors.length + ' on current page' : '0 visible';
+    document.getElementById('hottestSensor').textContent = hottestSensor ? (hottestSensor + ' · ' + formatTemperature(dashboardState.averages[hottestSensor])) : '—';
+    document.getElementById('visibleAlertCount').textContent = visibleAlerts;
+    document.getElementById('activeDeviceLabel').textContent = deviceValue === 'all' ? 'All devices' : deviceValue;
+    document.getElementById('sortModeLabel').textContent = getSortModeLabel(sortValue);
+}
+
+function getStatusForSensor(sensorName) {
+    const anomalyCount = getAnomalyCount(sensorName);
+    if (anomalyCount >= 2) return { label: 'Alert', className: 'alert' };
+    if (anomalyCount === 1) return { label: 'Watch', className: 'watch' };
+    return { label: 'Normal', className: 'normal' };
+}
+
+function buildReadingCell(reading) {
+    if (!reading) {
+        return '<div class="reading-pill empty"><span>No data</span></div>';
+    }
+
+    const className = reading.is_anomaly ? 'reading-pill anomaly' : 'reading-pill';
+    return '<div class="' + className + '">' +
+        '<strong>' + escapeHtml(formatTemperature(reading.temperature)) + '</strong>' +
+        '<span>' + escapeHtml(formatTimeLabel(reading.timestamp)) + '</span>' +
+    '</div>';
+}
+
+function renderAnomalyMatrix() {
+    const body = document.getElementById('anomalyMatrixBody');
+    const visibleSensors = dashboardState.visibleSensors;
+    const filteredSensors = dashboardState.filteredSensors;
+
+    if (!visibleSensors.length) {
+        body.innerHTML = '<div class="empty-state">No sensors match the current filter.</div>';
+        document.getElementById('matrixSummary').textContent = 'No visible sensors';
+        return;
+    }
+
+    body.innerHTML = visibleSensors.map(sensor => {
+        const readings = (dashboardState.last3[sensor] || []).slice(-3);
+        const padded = [readings[0] || null, readings[1] || null, readings[2] || null];
+        const status = getStatusForSensor(sensor);
+        return '<div class="matrix-row">' +
+            '<div class="sensor-name">' + escapeHtml(sensor) + '</div>' +
+            '<div class="sensor-device">' + escapeHtml(getDeviceName(sensor)) + '</div>' +
+            '<div>' + buildReadingCell(padded[0]) + '</div>' +
+            '<div>' + buildReadingCell(padded[1]) + '</div>' +
+            '<div>' + buildReadingCell(padded[2]) + '</div>' +
+            '<div><span class="status-pill ' + status.className + '">' + status.label + '</span></div>' +
+        '</div>';
+    }).join('');
+
+    document.getElementById('matrixSummary').textContent = 'Showing ' + visibleSensors.length + ' of ' + filteredSensors.length + ' filtered sensors';
+}
+
+function handleFilterChange() {
+    dashboardState.currentPage = 1;
+    refreshDerivedViews();
+}
+
+function changePage(delta) {
+    const pageSize = getPageSize();
+    if (pageSize === Number.POSITIVE_INFINITY) return;
+    dashboardState.currentPage += delta;
+    refreshDerivedViews();
+}
+
+function refreshDerivedViews() {
+    const filteredSensors = getFilteredSensors();
+    updatePagination(filteredSensors);
+    renderAveragesChart();
+    renderFleetOverview();
+    renderAnomalyMatrix();
+}
+
+async function fetchJSON(url) {
+    try {
+        const response = await fetch(url);
+        return await response.json();
+    } catch (error) {
+        return null;
+    }
+}
+
+async function refreshAll() {
+    const sensors = await fetchJSON('/api/sensors');
+    const averages = await fetchJSON('/api/averages');
+    const generalAverage = await fetchJSON('/api/general-average');
+    const last3 = await fetchJSON('/api/last3');
+
+    if (sensors && sensors.length) {
+        knownSensors = sensors;
+        document.getElementById('sensorCount').textContent = sensors.length;
+        document.getElementById('statusText').textContent = 'Online';
+        document.getElementById('statusBadge').style.background = 'rgba(16,185,129,.12)';
+        document.getElementById('statusBadge').style.color = '#10b981';
+        document.querySelector('.status-dot').style.background = '#10b981';
+    } else {
+        knownSensors = [];
+        document.getElementById('sensorCount').textContent = '0';
+        document.getElementById('statusText').textContent = 'Waiting for data…';
+        document.getElementById('statusBadge').style.background = 'rgba(245,158,11,.12)';
+        document.getElementById('statusBadge').style.color = '#f59e0b';
+        document.querySelector('.status-dot').style.background = '#f59e0b';
+    }
+
+    dashboardState.averages = averages || {};
+    dashboardState.last3 = last3 || {};
+
+    buildDeviceFilterOptions();
+    updateSensorSelect();
+    refreshDerivedViews();
+
+    if (generalAverage) {
+        document.getElementById('avgTemp').textContent = Number(generalAverage.general_average).toFixed(1) + ' °C';
+    }
+
+    document.getElementById('dataPoints').textContent = knownSensors.length ? (knownSensors.length * 6) + '+' : '0';
+
+    let anomalyCount = 0;
+    Object.values(dashboardState.last3).forEach(readings => {
+        readings.forEach(reading => {
+            if (reading.is_anomaly) anomalyCount += 1;
+        });
+    });
+    totalAnomalyCount = anomalyCount;
+    document.getElementById('anomalyCount').textContent = anomalyCount;
+
+    updateSensorDetail();
+}
+
+async function updateSensorDetail() {
+    const select = document.getElementById('sensorSelect');
+    const sensor = select.value;
+    if (!sensor) {
+        document.getElementById('detailMeta').textContent = 'Select a sensor to inspect its last 6 readings.';
+        chartDetail.data.labels = [];
+        chartDetail.data.datasets[0].data = [];
+        chartDetail.update('none');
+        return;
+    }
+
+    const data = await fetchJSON('/api/last6/' + encodeURIComponent(sensor));
+    const anomalyCount = getAnomalyCount(sensor);
+    document.getElementById('detailMeta').textContent = getDeviceName(sensor) + ' · ' + anomalyCount + ' anomaly flags in last 3 readings';
+
+    if (data && data.length) {
+        chartDetail.data.labels = data.map(item => formatTimeLabel(item.timestamp));
+        chartDetail.data.datasets[0].data = data.map(item => item.temperature);
+        chartDetail.data.datasets[0].pointBackgroundColor = data.map(item => item.is_anomaly ? '#ef4444' : '#818cf8');
+        chartDetail.data.datasets[0].pointBorderColor = data.map(item => item.is_anomaly ? '#fca5a5' : '#c7d2fe');
+        chartDetail.update('none');
+    } else {
+        chartDetail.data.labels = [];
+        chartDetail.data.datasets[0].data = [];
+        chartDetail.update('none');
+    }
+}
+
+refreshAll();
+setInterval(refreshAll,5000);
+</script>
+</body>
+</html>

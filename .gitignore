@@ -1,0 +1,37 @@
+# Environment secrets
+.env
+
+# Data files (generated at runtime)
+sensor_data.csv
+anomaly_results.json
+
+# Trained model files
+models/*.pkl
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Virtual environment
+venv/
+env/
+.venv/
